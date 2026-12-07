@@ -124,29 +124,31 @@ release(struct spinlock *lk)
 static void
 read_acquire_inner(struct rwspinlock *rwlk)
 {
-  // Replace this with your implementation.
-  acquire(&rwlk->l);
+  while (__sync_lock_test_and_set(&rwlk -> writing, 1) != 0);
+  __sync_fetch_and_add(&rwlk -> reading, 1);
+  __sync_synchronize();
+  __sync_lock_release(&rwlk -> writing);
 }
 
 static void
 read_release_inner(struct rwspinlock *rwlk)
 {
-  // Replace this with your implementation.
-  release(&rwlk->l);
+  __sync_synchronize();
+  __sync_fetch_and_sub(&rwlk -> reading, 1);
 }
 
 static void
 write_acquire_inner(struct rwspinlock *rwlk)
 {
-  // Replace this with your implementation.
-  acquire(&rwlk->l);
+  while (__sync_lock_test_and_set(&rwlk -> writing, 1) != 0);
+  while (__atomic_load_n(&rwlk -> reading, __ATOMIC_ACQUIRE) != 0);
 }
 
 static void
 write_release_inner(struct rwspinlock *rwlk)
 {
-  // Replace this with your implementation.
-  release(&rwlk->l);
+  __sync_synchronize();
+  __sync_lock_release(&rwlk -> writing);
 }
 
 void
@@ -180,8 +182,7 @@ write_release(struct rwspinlock *rwlk)
 void
 initrwlock(struct rwspinlock *rwlk)
 {
-  // Replace this with your implementation.
-  initlock(&rwlk->l, "rwlk");
+  rwlk -> reading = rwlk -> writing = 0;
 }
 
 // Test rwspinlock implementation.
