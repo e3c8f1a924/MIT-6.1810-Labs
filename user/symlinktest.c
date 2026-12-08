@@ -220,7 +220,7 @@ concur(void)
           if (stat_slink("/testsymlink/y", &st) == 0) {
             m++;
             if(st.type != T_SYMLINK) {
-              printf("FAILED: type %d not a symbolic link\n", st.type);
+              printf("FAILED: type %d not a symbolic link (m = %d)\n", st.type, m);
               exit(1);
             }
           }
