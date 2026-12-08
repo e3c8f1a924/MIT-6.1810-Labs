@@ -774,3 +774,22 @@ nameiparent(char *path, char *name)
 {
   return namex(path, 1, name);
 }
+
+struct inode*
+symlink_follow(struct inode *ip, int dep) {
+  if (!ip) return ip;
+  if (ip -> type != T_SYMLINK) return ip;
+  if (dep >= 15) {
+    iunlockput(ip);
+    return 0;
+  }
+  char path[MAXPATH];
+  if (readi(ip, 0, (uint64)path, 0, MAXPATH) != MAXPATH) {
+    iunlockput(ip);
+    return 0;
+  }
+  iunlockput(ip);
+  struct inode *nip = namei(path);
+  if (nip) ilock(nip);
+  return symlink_follow(nip, dep + 1);
+}
