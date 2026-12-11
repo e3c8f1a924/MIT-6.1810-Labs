@@ -276,6 +276,20 @@ kfork(void)
   }
   np->sz = p->sz;
 
+  np -> vma_start = p -> vma_start;
+  for (int i = 0; i < 16; i++) {
+    if (p -> vmas[i].addr) {
+      np -> vmas[i] = p -> vmas[i];
+      np -> vmas[i].f = filedup(np -> vmas[i].f);
+      if (copymmappages(&(np -> vmas[i]), p -> pagetable, np -> pagetable) != 0) {
+        clearmmap(np);
+        freeproc(np);
+        release(&np -> lock);
+        return -1;
+      }
+    }
+  }
+
   // copy saved user registers.
   *(np->trapframe) = *(p->trapframe);
 
@@ -330,6 +344,8 @@ kexit(int status)
 
   if(p == initproc)
     panic("init exiting");
+  
+  clearmmap(p);
 
   // Close all open files.
   for(int fd = 0; fd < NOFILE; fd++){

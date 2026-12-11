@@ -739,14 +739,43 @@ void freemmappage(struct inode *ip, uint64 off, uint64 mem, int flags, int dirt)
   kfree((void *)mem);
 }
 
-void munmaprange(struct inode *ip, uint64 off, uint64 len, uint64 va, int flags) {
+void munmaprange(struct inode *ip, pagetable_t pgt, uint64 off, uint64 len, uint64 va, int flags) {
   off = PGROUNDDOWN(off);
-  struct proc *p = myproc();
   for (; len; off += PGSIZE, va += PGSIZE, len -= PGSIZE) {
-    pte_t *pte = walk(p -> pagetable, va, 0);
+    pte_t *pte = walk(pgt, va, 0);
     if (pte == 0 || !(*pte & PTE_V)) continue;
     uint64 mem = PTE2PA(*pte);
     freemmappage(ip, off, mem, flags, (*pte & PTE_D));
     *pte = 0;
   }
 }
+
+int copymmappages(struct vma *v, pagetable_t old, pagetable_t new) {
+  for (uint64 va = v -> addr; va < v -> addr + v -> len; va += PGSIZE) {
+    pte_t *pte = walk(old, va, 0);
+    if (!pte || !(*pte & PTE_V)) continue;
+    uint64 mem = (uint64)kalloc(), src = PTE2PA(*pte);
+    if (!mem) return -1;
+    memmove((void *)mem, (const void *)src, PGSIZE);
+    pte_t *new_pte = walk(new, va, 0);
+    *new_pte = PA2PTE(mem) | PTE_FLAGS(*pte);
+  }
+  return 0;
+}
+
+void clearmmap(struct proc *p) {
+  for (int i = 0; i < 16; i++) {
+    if (p -> vmas[i].addr) {
+      struct file *f = p -> vmas[i].f;
+      struct inode *ip = f -> ip;
+      begin_op();
+      ilock(ip);
+      munmaprange(ip, p -> pagetable, p -> vmas[i].offset, p -> vmas[i].len, p -> vmas[i].addr, p -> vmas[i].flags);
+      iunlock(ip);
+      end_op();
+      p -> vmas[i].addr = 0;
+      fileclose(f);
+    }
+  }
+}
+

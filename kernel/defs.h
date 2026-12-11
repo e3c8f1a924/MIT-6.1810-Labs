@@ -12,6 +12,7 @@ struct spinlock;
 struct sleeplock;
 struct stat;
 struct superblock;
+struct vma;
 #ifdef LAB_LOCK
 struct rwspinlock;
 #endif
@@ -63,7 +64,9 @@ void            itrunc(struct inode*);
 void            ireclaim(int);
 uint64          getmmappage(struct inode *, uint64, int);
 void            freemmappage(struct inode *, uint64, uint64, int, int);
-void            munmaprange(struct inode *ip, uint64 off, uint64 len, uint64 va, int flags);
+void            munmaprange(struct inode *ip, pagetable_t pgt, uint64 off, uint64 len, uint64 va, int flags);
+int             copymmappages(struct vma *v, pagetable_t old, pagetable_t new);
+void            clearmmap(struct proc *p);
 
 // kalloc.c
 void*           kalloc(void);

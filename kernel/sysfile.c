@@ -545,7 +545,7 @@ sys_munmap(void) {
     struct inode *ip = p -> vmas[i].f -> ip;
     ilock(ip);
     begin_op();
-    munmaprange(ip, va - p -> vmas[i].addr + p -> vmas[i].offset, len, va, p -> vmas[i].flags);
+    munmaprange(ip, p -> pagetable, va - p -> vmas[i].addr + p -> vmas[i].offset, len, va, p -> vmas[i].flags);
     end_op();
     iunlock(ip);
     p -> vmas[i].len -= len;
