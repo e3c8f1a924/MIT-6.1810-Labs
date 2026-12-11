@@ -61,6 +61,9 @@ void            stati(struct inode*, struct stat*);
 int             writei(struct inode*, int, uint64, uint, uint);
 void            itrunc(struct inode*);
 void            ireclaim(int);
+uint64          getmmappage(struct inode *, uint64, int);
+void            freemmappage(struct inode *, uint64, uint64, int, int);
+void            munmaprange(struct inode *ip, uint64 off, uint64 len, uint64 va, int flags);
 
 // kalloc.c
 void*           kalloc(void);

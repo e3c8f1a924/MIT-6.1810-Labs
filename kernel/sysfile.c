@@ -506,10 +506,55 @@ sys_pipe(void)
 
 uint64
 sys_mmap(void) {
+  uint64 len;
+  int prot, flags;
+  struct file *f;
+  argaddr(1, &len);
+  argint(2, &prot);
+  argint(3, &flags);
+  if (argfd(4, 0, &f) < 0) return -1;
+  if (flags == MAP_SHARED && (prot & PROT_WRITE) && !(f -> writable)) return -1;
+  if ((prot & PROT_READ) && !(f -> readable)) return -1;
+  struct proc *p = myproc();
+  len = PGROUNDUP(len);
+  for (int i = 0; i < 16; i++) {
+    if (p -> vmas[i].addr) continue;
+    p -> vma_start -= len;
+    p -> vmas[i].addr = p -> vma_start;
+    p -> vmas[i].f = filedup(f);
+    p -> vmas[i].flags = flags;
+    p -> vmas[i].len = len;
+    p -> vmas[i].prot = prot;
+    p -> vmas[i].offset = 0;
+    return p -> vma_start;
+  }
   return -1;
 }
 
 uint64
 sys_munmap(void) {
+  uint64 va, len;
+  argaddr(0, &va);
+  argaddr(1, &len);
+  va = PGROUNDDOWN(va);
+  len = PGROUNDUP(len);
+  struct proc *p = myproc();
+  for (int i = 0; i < 16; i++) {
+    if (!p -> vmas[i].addr) continue;
+    if (p -> vmas[i].addr > va || p -> vmas[i].addr + p -> vmas[i].len <= va) continue;
+    struct inode *ip = p -> vmas[i].f -> ip;
+    ilock(ip);
+    begin_op();
+    munmaprange(ip, va - p -> vmas[i].addr + p -> vmas[i].offset, len, va, p -> vmas[i].flags);
+    end_op();
+    iunlock(ip);
+    p -> vmas[i].len -= len;
+    if (va == p -> vmas[i].addr) {
+      p -> vmas[i].addr += len;
+      p -> vmas[i].offset += len;
+    }
+    if (!p -> vmas[i].len) p -> vmas[i].addr = 0, fileclose(p -> vmas[i].f);
+    return 0;
+  }
   return -1;
 }

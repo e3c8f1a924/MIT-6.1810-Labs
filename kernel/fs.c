@@ -20,6 +20,7 @@
 #include "fs.h"
 #include "buf.h"
 #include "file.h"
+#include "fcntl.h"
 
 #define min(a, b) ((a) < (b) ? (a) : (b))
 // there should be one superblock per disk device, but we run with
@@ -717,4 +718,35 @@ struct inode*
 nameiparent(char *path, char *name)
 {
   return namex(path, 1, name);
+}
+
+uint64 getmmappage(struct inode *ip, uint64 off, int flags) {
+  off = PGROUNDDOWN(off);
+  uint64 mem = (uint64)kalloc();
+  if (!mem) return 0;
+  memset((void *)mem, 0, PGSIZE);
+  readi(ip, 0, mem, off, PGSIZE);
+  return mem;
+}
+
+void freemmappage(struct inode *ip, uint64 off, uint64 mem, int flags, int dirt) {
+  off = PGROUNDDOWN(off);
+  if (flags == MAP_SHARED && dirt) {
+    uint n = PGSIZE;
+    if (off + n > ip -> size) n = ip -> size - off;
+    writei(ip, 0, mem, off, n);
+  }
+  kfree((void *)mem);
+}
+
+void munmaprange(struct inode *ip, uint64 off, uint64 len, uint64 va, int flags) {
+  off = PGROUNDDOWN(off);
+  struct proc *p = myproc();
+  for (; len; off += PGSIZE, va += PGSIZE, len -= PGSIZE) {
+    pte_t *pte = walk(p -> pagetable, va, 0);
+    if (pte == 0 || !(*pte & PTE_V)) continue;
+    uint64 mem = PTE2PA(*pte);
+    freemmappage(ip, off, mem, flags, (*pte & PTE_D));
+    *pte = 0;
+  }
 }

@@ -7,6 +7,9 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "fs.h"
+#include "sleeplock.h"
+#include "file.h"
+#include "fcntl.h"
 
 /*
  * the kernel's page table.
@@ -454,6 +457,31 @@ vmfault(pagetable_t pagetable, uint64 va, int read)
 {
   uint64 mem;
   struct proc *p = myproc();
+
+  if (va >= p -> vma_start) {
+    for (int i = 0; i < 16; i++) {
+      if (!p -> vmas[i].addr || p -> vmas[i].addr > va || p -> vmas[i].addr + p -> vmas[i].len <= va) continue;
+      struct vma *area = &(p -> vmas[i]);
+      struct file *f = area -> f;
+      if (!(area -> prot & PROT_WRITE) && !read) return 0;
+      int flag = PTE_U;
+      if (area -> prot & PROT_READ) flag |= PTE_R;
+      if (area -> prot & PROT_WRITE) flag |= PTE_W;
+      uint64 addr = va - area -> addr + area -> offset;
+      struct inode *ip = f -> ip;
+      ilock(ip);
+      begin_op();
+      mem = getmmappage(ip, addr, area -> flags);
+      if (mem && mappages(p -> pagetable, va, PGSIZE, mem, flag) != 0) {
+        freemmappage(ip, addr, mem, area -> flags, 0);
+        mem = 0;
+      }
+      end_op();
+      iunlock(f -> ip);
+      return mem;
+    }
+    return 0;
+  }
 
   if (va >= p->sz)
     return 0;

@@ -81,6 +81,12 @@ struct trapframe {
 
 enum procstate { UNUSED, USED, SLEEPING, RUNNABLE, RUNNING, ZOMBIE };
 
+struct vma {
+  uint64 addr, len, offset;
+  struct file *f;
+  int prot, flags;
+};
+
 // Per-process state
 struct proc {
   struct spinlock lock;
@@ -104,4 +110,7 @@ struct proc {
   struct file *ofile[NOFILE];  // Open files
   struct inode *cwd;           // Current directory
   char name[16];               // Process name (debugging)
+
+  struct vma vmas[16];
+  uint64 vma_start;
 };

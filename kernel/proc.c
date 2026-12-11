@@ -146,6 +146,9 @@ found:
   p->context.ra = (uint64)forkret;
   p->context.sp = p->kstack + PGSIZE;
 
+  p -> vma_start = TRAPFRAME;
+  for (int i = 0; i < 16; i++) p -> vmas[i].addr = 0;
+
   return p;
 }
 
